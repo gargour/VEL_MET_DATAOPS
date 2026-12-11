@@ -1,0 +1,27 @@
+groups:
+  - name: dataops
+    rules:
+      - alert: DataOpsPipelineFailure
+        expr: increase(dataops_pipeline_failures_total[24h]) > 0
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "VEL_MET_DATAOPS flow failed"
+      - alert: GBFSStale
+        expr: dataops_source_freshness_seconds{source="stations_gbfs"} > 86400
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "GBFS station status is over 24 hours old"
+      - alert: OpenMeteoStale
+        expr: dataops_source_freshness_seconds{source="meteo_open_meteo"} > 43200
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Open-Meteo current observation is over 12 hours old"
+      - alert: DbtQualityFailures
+        expr: dataops_quality_test_failures > 0
+        for: 2m
+        labels: {severity: warning}
+        annotations:
+          summary: "Latest dbt run contains failed tests"

@@ -1,9 +1,10 @@
-config:
-  send_anonymous_usage_stats: false
-
 velos_meteo_dbt:
   target: dev
   outputs:
     dev:
       type: duckdb
-      path: "{{ env_var('DUCKDB_PATH', '../velos_meteo_pipeline.duckdb') }}"
+      path: ":memory:"
+      database: vel_met
+      attach:
+        - path: "{{ env_var('DUCKDB_PATH', 'velos_meteo_pipeline.duckdb') }}"
+          alias: vel_met

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Capital Bikeshare normalized historical trip",
+  "type": "object",
+  "required": ["ride_id", "started_at", "source_file", "source_line_number"],
+  "properties": {"ride_id": {"type": "string", "minLength": 1}, "duration_seconds": {"type": ["integer", "null"]}, "started_at": {"type": "string"}, "ended_at": {"type": ["string", "null"]}, "start_station_id": {"type": ["string", "null"]}, "end_station_id": {"type": ["string", "null"]}, "member_type": {"type": ["string", "null"]}, "source_file": {"type": "string"}, "source_line_number": {"type": "integer", "minimum": 2}},
+  "additionalProperties": true
+}

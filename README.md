@@ -1,73 +1,70 @@
-# 🚲 DataOps Pipeline : Vélos & Météo (DLT + DuckDB + dbt + Docker)
+# VEL_MET_DATAOPS
 
-Pipeline DataOps end-to-end automatisé pour l'ingestion, la transformation et le test de données en temps réel combinant les flux des stations de vélos en libre-service (GBFS) et les prévisions météorologiques (Open-Meteo).
+Plateforme ELT locale pour étudier la disponibilité des vélos Capital Bikeshare et ses associations descriptives avec météo et trajets historiques.
 
----
+## Architecture
 
-## 🛠️ Stack Technique
+GBFS station status/information, Open-Meteo forecast/archive et archives mensuelles Capital Bikeshare → dlt → DuckDB `raw_data` → dbt staging/intermediate/marts → Prefect 3. Prometheus scrute un exporter JSON/HTTP sans ouvrir DuckDB; Grafana affiche les métriques; Evidence lit uniquement les marts en lecture seule; MinIO héberge le cache DVC.
 
-* **Ingestion :** `dlt` (Data Load Tool) en Python
-* **Stockage :** `DuckDB` (Embedded columnar database)
-* **Transformation & Tests :** `dbt` (Data Build Tool) avec l'adaptateur DuckDB
-* **Orchestration :** Script Python séquentiel personnalisé (`orchestration/flows.py`)
-* **Conteneurisation :** `Docker` & `Docker Compose`
+Les snapshots de stations distinguent `last_reported` (heure source) et `observed_at` (collecte UTC). `INGESTION_RUN_ID` et `OBSERVED_AT` rendent un retry de même campagne idempotent. Les trajets anciens sans ride ID reçoivent une clé SHA-256 basée sur fichier et ligne source.
 
----
+## Prérequis et démarrage
 
-## 📂 Structure du Projet
+- Docker Desktop avec Docker Compose
+- Git
 
-```text
-.
-├── dlt_pipeline/
-│   └── ingestion.py        # Script d'ingestion des sources (GBFS & Open-Meteo) via dlt
-├── dbt_transform/
-│   ├── models/
-│   │   ├── staging/        # Vues de staging (stg_meteo, stg_stations)
-│   │   └── marts/          # Modèles dimensionnels (dim_stations, fct_stations_status)
-│   ├── profiles.yml        # Configuration de la connexion DuckDB pour dbt
-│   └── dbt_project.yml     # Configuration du projet dbt
-├── orchestration/
-│   └── flows.py            # Script d'orchestration orchestrant dlt puis dbt
-├── Dockerfile              # Configuration de l'environnement conteneurisé
-├── docker-compose.yml      # Orchestration du conteneur Docker
-├── requirements.txt        # Dépendances Python du projet
-└── README.md               # Documentation du projet
-⚙️ Prérequis
-Assure-toi d'avoir installé sur ta machine :
+```powershell
+git clone https://github.com/gargour/VEL_MET_DATAOPS.git
+cd VEL_MET_DATAOPS
+Copy-Item .env.example .env
+docker compose up --build
+```
 
-Docker Desktop en cours d'exécution.
+Services : Prefect `http://localhost:4200`, Evidence `http://localhost:3000`, Grafana `http://localhost:3001`, Prometheus `http://localhost:9090`, MinIO Console `http://localhost:9001`, métriques `http://localhost:8000/metrics`. Les identifiants d'exemple sont réservés au poste local; remplacez-les avant exposition réseau.
 
-Git (pour le versioning).
+Le bootstrap exécute l'ingestion courante puis dbt; le worker enregistre le déploiement quotidien. Dans l'environnement de validation Mission 5, Docker Compose est opérationnel, le bootstrap a terminé avec le code 0, MinIO et Prefect Server sont sains, et le déploiement `daily` est actif avec le cron `15 5 * * *` en `America/New_York`. Aucun webhook n'est configuré et une exécution à l'heure planifiée n'a pas été attendue.
 
-🚀 Instructions d'Installation et d'Exécution
-1. Cloner le dépôt et se placer dans le dossier
-PowerShell
-git clone <URL_DE_TON_REPO_GITHUB>
-cd <NOM_DU_PROJET>
-2. Lancer le pipeline complet via Docker
-Le conteneur va automatiquement installer les dépendances, exécuter l'ingestion dlt, lancer les transformations dbt et exécuter tous les tests de qualité de données.
+## Exécution manuelle
 
-PowerShell
-docker-compose up --build
-3. Vérification du succès
-Le pipeline est considéré comme validé lorsque le terminal affiche le résumé final de dbt avec un statut sans erreur :
+```powershell
+python -m dlt_pipeline.ingestion
+dbt source freshness --project-dir dbt_transform --profiles-dir dbt_transform
+dbt build --project-dir dbt_transform --profiles-dir dbt_transform
+pytest -q
+python scripts/validate_contracts.py
+python scripts/backfill.py --start-date 2024-01-01 --end-date 2024-01-31
+```
 
-Tests exécutés : 10/10 PASS
+Pour garder le même identifiant de campagne lors d'une relance manuelle, définissez `OBSERVED_AT` et `INGESTION_RUN_ID` à l'identique. Les backfills téléchargent les archives correspondant à la plage demandée et filtrent les lignes par date.
 
-Code de sortie : 0
+## dbt et qualité
 
-Plaintext
-Completed successfully
-Done. PASS=10 WARN=0 ERROR=0 SKIP=0
-📊 Modélisation des Données (dbt)
-Le projet suit les bonnes pratiques de modélisation en couches :
+Le projet contient les couches `staging`, `intermediate`, `marts`, deux dimensions, des faits de statut/météo/trajets, un fait incrémental, contrats JSON Schema, deux tests SQL singuliers et deux unit tests dbt. Génération de documentation :
 
-Raw (Brut) : Ingestion directe des données brutes par dlt dans le schéma raw_data de DuckDB.
+```powershell
+dbt docs generate --project-dir dbt_transform --profiles-dir dbt_transform
+```
 
-Staging (main_staging) : Nettoyage, typage et standardisation des champs (stg_meteo, stg_stations).
+La validation finale a réussi le build dbt réel à 36/36 sans full-refresh; Evidence construit son site et utilise les vrais marts. Pytest : 23 passés; Ruff, contrats JSON et Gitleaks locaux passent. La CI hébergée GitHub n'a pas été déclenchée et aucun tag/release n'a été publié. Voir le [rapport d'acceptation Mission 5](reports/MISSION5_FINAL_ACCEPTANCE_REPORT.md).
 
-Marts (main_marts) : Modélisation dimensionnelle orientée analytique :
+## Données historiques
 
-dim_stations : Dimension des stations de vélos (ID, nom, coordonnées).
+Le manifeste confirme quatre archives officielles Capital Bikeshare chargées (janvier–avril 2024), 1 484 733 lignes acceptées et aucun rejet. `main_marts.fct_trips` contient 1 484 733 `ride_id` distincts, sans doublon et avec parité Raw/Mart exacte; le seuil du million est dépassé. Le flow quotidien n'appelle pas le backfill, qui reste une opération explicite et bornée. ERA5 fournit les heures météorologiques historiques avec correction DST; ces données sont une réanalyse régionale, pas des mesures de station locale. GBFS courant ne constitue pas un historique de disponibilité. Voir le [rapport de volume](reports/DATA_VOLUME_REPORT.md).
 
-fct_stations_status : Table de faits enregistrant l'état des vélos et des docks disponibles corrélé aux données météo
+Un agrégat authentique DVC de 7 jours est stocké dans MinIO sans ride-level IDs; son manifeste de provenance est dans `data/reference/`. `data/reference/trips_sample.csv` reste un petit fixture synthétique et n'est pas inclus dans les statistiques réelles.
+
+## Maintenance
+
+- Architecture : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Questions métier : [docs/BUSINESS_QUESTIONS.md](docs/BUSINESS_QUESTIONS.md)
+- Gouvernance : [docs/DATA_GOVERNANCE.md](docs/DATA_GOVERNANCE.md)
+- Runbook : [docs/RUNBOOK.md](docs/RUNBOOK.md)
+- CI/CD : [docs/CI_CD.md](docs/CI_CD.md)
+- DVC/MinIO : [docs/DVC_GUIDE.md](docs/DVC_GUIDE.md)
+- Monitoring : [docs/MONITORING.md](docs/MONITORING.md)
+- Décisions : [docs/ADR/](docs/ADR/)
+- Audit : [reports/INITIAL_REPOSITORY_AUDIT.md](reports/INITIAL_REPOSITORY_AUDIT.md)
+- État final : [reports/FINAL_IMPLEMENTATION_REPORT.md](reports/FINAL_IMPLEMENTATION_REPORT.md)
+- Acceptation Mission 5 : [reports/MISSION5_FINAL_ACCEPTANCE_REPORT.md](reports/MISSION5_FINAL_ACCEPTANCE_REPORT.md)
+- Post-mortem Game Day : [reports/GAME_DAY_POSTMORTEM.md](reports/GAME_DAY_POSTMORTEM.md)
+- Audit conformité : [reports/MISSION3_COMPLIANCE_AUDIT.md](reports/MISSION3_COMPLIANCE_AUDIT.md)

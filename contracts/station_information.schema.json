@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GBFS station information record",
+  "type": "object",
+  "required": ["station_id"],
+  "properties": {"station_id": {"type": "string", "minLength": 1}, "name": {"type": ["string", "null"]}, "lat": {"type": ["number", "null"]}, "lon": {"type": ["number", "null"]}, "capacity": {"type": ["integer", "null"]}},
+  "additionalProperties": true
+}

@@ -1,12 +1,152 @@
 services:
-  dataops-pipeline:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: vel_met_dataops
+  prefect-server:
+    image: prefecthq/prefect:3-python3.11
+    command: prefect server start --host 0.0.0.0
     environment:
-      - PREFECT_HOME=/tmp/prefect
-      - PREFECT_TELEMETRY_ENABLED=false
+      PREFECT_SERVER_API_HOST: 0.0.0.0
+      PREFECT_HOME: /root/.prefect
+      PREFECT_TELEMETRY_ENABLED: "false"
+    ports: ["4200:4200"]
+    volumes:
+      - prefect-data:/root/.prefect
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4200/api/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  dataops-bootstrap:
+    build: .
+    command: ["python", "-c", "from orchestration.flows import vel_met_data_current; vel_met_data_current()"]
+    environment:
+      DUCKDB_PATH: /data/vel_met.duckdb
+      METRICS_STATE_PATH: /metrics/metrics_state.json
+      PREFECT_API_URL: http://prefect-server:4200/api
+      PREFECT_TELEMETRY_ENABLED: "false"
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
     volumes:
       - .:/app
-    command: python orchestration/flows.py
+      - type: bind
+        source: ./velos_meteo_pipeline.duckdb
+        target: /data/vel_met.duckdb
+        bind:
+          create_host_path: false
+      - metrics-data:/metrics
+    depends_on:
+      prefect-server: {condition: service_healthy}
+    restart: "no"
+
+  prefect-worker:
+    build: .
+    command: ["sh", "-c", "set -e; prefect work-pool inspect default || prefect work-pool create default --type process; prefect deploy --all; prefect worker start --pool default"]
+    environment:
+      DUCKDB_PATH: /data/vel_met.duckdb
+      METRICS_STATE_PATH: /metrics/metrics_state.json
+      PREFECT_API_URL: http://prefect-server:4200/api
+      PREFECT_TELEMETRY_ENABLED: "false"
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+    volumes:
+      - .:/app
+      - type: bind
+        source: ./velos_meteo_pipeline.duckdb
+        target: /data/vel_met.duckdb
+        bind:
+          create_host_path: false
+      - metrics-data:/metrics
+    depends_on:
+      dataops-bootstrap: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus"]
+    ports: ["9090:9090"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    depends_on: [metrics-exporter]
+
+  metrics-exporter:
+    build: .
+    command: ["python", "-m", "orchestration.metrics_exporter"]
+    environment:
+      METRICS_STATE_PATH: /metrics/metrics_state.json
+      METRICS_PORT: "8000"
+    volumes:
+      - metrics-data:/metrics:ro
+      - ./dbt_transform/target:/app/dbt_transform/target:ro
+    ports: ["8000:8000"]
+    depends_on:
+      dataops-bootstrap: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.5.2
+    ports: ["3001:3000"]
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?Set GRAFANA_ADMIN_USER in the ignored .env file}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in the ignored .env file}
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on: [prometheus]
+
+  evidence:
+    image: node:22-slim
+    working_dir: /dashboard
+    command: ["sh", "-c", "npm ci --no-audit --no-fund && npm run dev"]
+    ports: ["3000:3000"]
+    volumes:
+      - ./dashboard:/dashboard
+      - evidence-node-modules-glibc:/dashboard/node_modules
+      - ./velos_meteo_pipeline.duckdb:/data/vel_met.duckdb:ro
+    depends_on: [prefect-worker]
+
+  minio:
+    image: vel-met-dataops-minio:RELEASE.2025-02-07T23-21-09Z
+    build:
+      context: .
+      dockerfile: docker/minio/Dockerfile
+      args:
+        MINIO_RELEASE: RELEASE.2025-02-07T23-21-09Z
+        MC_RELEASE: RELEASE.2025-02-08T19-14-21Z
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in the ignored .env file}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in the ignored .env file}
+    ports: ["9000:9000", "9001:9001"]
+    volumes: ["minio-data:/data"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/minio/health/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  minio-init:
+    image: vel-met-dataops-minio:RELEASE.2025-02-07T23-21-09Z
+    depends_on:
+      minio: {condition: service_healthy}
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["mc alias set local http://minio:9000 \"$$MINIO_ROOT_USER\" \"$$MINIO_ROOT_PASSWORD\" >/dev/null && mc mb --ignore-existing local/vel-met-dataops-dvc"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in the ignored .env file}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in the ignored .env file}
+    restart: "no"
+
+volumes:
+  # Retained for compatibility with prior local Compose runs; services now bind
+  # the verified host DuckDB file instead of opening this potentially empty volume.
+  duckdb-data:
+  metrics-data:
+  prefect-data:
+  prometheus-data:
+  grafana-data:
+  minio-data:
+  evidence-node-modules:
+  evidence-node-modules-glibc:
+    external: true
+    name: vel_met_dataops_evidence-node-modules-glibc

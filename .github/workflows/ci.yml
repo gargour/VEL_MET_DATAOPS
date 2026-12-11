@@ -1,35 +1,35 @@
-name: DataOps CI - DBT Build & Test
+name: DataOps CI
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [main, "feat/**"]
   pull_request:
-    branches: [ "main", "master" ]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
-  dbt-ci:
+  quality:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-
-      - name: Install dependencies
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install --upgrade pip
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check dlt_pipeline scripts tests
+      - run: pytest -q
+      - run: python scripts/validate_contracts.py
+      - name: Build dbt against offline fixtures
+        env:
+          DUCKDB_PATH: ${{ github.workspace }}/ci.duckdb
         run: |
-          python -m pip install --upgrade pip
-          pip install dbt-duckdb prefect dlt
-
-      - name: Run DLT Ingestion to generate database
+          python scripts/create_ci_fixtures.py
+          dbt build --project-dir dbt_transform --profiles-dir dbt_transform
+      - uses: gitleaks/gitleaks-action@v2
         env:
-          DESTINATION__DUCKDB__CREDENTIALS__DATABASE: "velos_meteo_pipeline.duckdb"
-        run: python dlt_pipeline/ingestion.py
-
-      - name: Run dbt test and build
-        env:
-          DUCKDB_PATH: "velos_meteo_pipeline.duckdb"
-        run: dbt build --project-dir dbt_transform --profiles-dir dbt_transform
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
