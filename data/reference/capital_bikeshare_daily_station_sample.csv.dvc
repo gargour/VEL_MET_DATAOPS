@@ -1,0 +1,5 @@
+outs:
+- md5: c5411f37fa58b9365b320097ed883a99
+  size: 77817
+  hash: md5
+  path: capital_bikeshare_daily_station_sample.csv

@@ -1,23 +1,28 @@
 version: 2
-
 models:
-  - name: stg_meteo
-    description: "Données météo nettoyées depuis Open-Meteo"
-    columns:
-      - name: time
-        tests:
-          - not_null
-
   - name: stg_stations
-    description: "Données des stations de vélos nettoyées (GBFS)"
+    description: Cleaned station status snapshots; one row per station and ingestion campaign.
     columns:
       - name: station_id
-        tests:
-          - not_null
-          # On retire le test 'unique' ici si la table contient des statuts d'historique (plusieurs lignes par station)
-  - name: fct_meteo
-    description: "Table de faits des observations météorologiques"
+        tests: [not_null]
+      - name: observed_at
+        tests: [not_null]
+      - name: ingestion_run_id
+        tests: [not_null]
+  - name: stg_station_information
+    description: Normalized descriptive GBFS station attributes.
+    columns:
+      - name: station_id
+        tests: [not_null]
+  - name: stg_meteo
+    description: Typed current Open-Meteo observation.
     columns:
       - name: observation_time
-        tests:
-          - not_null
+        tests: [not_null]
+  - name: stg_trips
+    description: Canonical trip fields normalized from historical source file variants.
+    columns:
+      - name: ride_id
+        tests: [not_null, unique]
+      - name: started_at
+        tests: [not_null]

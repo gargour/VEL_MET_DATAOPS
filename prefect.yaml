@@ -1,0 +1,13 @@
+name: vel-met-dataops
+prefect-version: 3.0.0
+
+deployments:
+  - name: daily
+    entrypoint: orchestration/flows.py:vel_met_data_current
+    work_pool:
+      name: default
+      work_queue_name: default
+    schedules:
+      - cron: "15 5 * * *"
+        timezone: America/New_York
+        active: true

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Capital Bikeshare GBFS station status record",
+  "type": "object",
+  "required": ["station_id", "observed_at", "ingestion_run_id"],
+  "properties": {
+    "station_id": {"type": "string", "minLength": 1},
+    "num_bikes_available": {"type": "integer", "minimum": 0},
+    "num_docks_available": {"type": "integer", "minimum": 0},
+    "is_installed": {"type": "integer", "enum": [0, 1]},
+    "is_renting": {"type": "integer", "enum": [0, 1]},
+    "is_returning": {"type": "integer", "enum": [0, 1]},
+    "last_reported": {"type": ["integer", "null"]},
+    "observed_at": {"type": "string", "format": "date-time"},
+    "ingestion_run_id": {"type": "string", "minLength": 1}
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,13 @@
+version: 2
+unit_tests:
+  - name: peak_hour_flag_for_morning_commute
+    model: int_trip_enriched
+    given:
+      - input: ref('stg_trips')
+        rows:
+          - {ride_id: ride-a, started_at: '2025-01-06 08:15:00'}
+          - {ride_id: ride-b, started_at: '2025-01-06 12:15:00'}
+    expect:
+      rows:
+        - {ride_id: ride-a, duration_seconds: null, started_at: '2025-01-06 08:15:00', ended_at: null, start_station_id: null, start_station_name: null, end_station_id: null, end_station_name: null, member_type: null, source_file: null, source_line_number: null, trip_date: '2025-01-06', trip_hour: 8, is_peak_hour: true}
+        - {ride_id: ride-b, duration_seconds: null, started_at: '2025-01-06 12:15:00', ended_at: null, start_station_id: null, start_station_name: null, end_station_id: null, end_station_name: null, member_type: null, source_file: null, source_line_number: null, trip_date: '2025-01-06', trip_hour: 12, is_peak_hour: false}

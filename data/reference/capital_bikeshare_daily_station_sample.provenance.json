@@ -1,0 +1,15 @@
+{
+  "dataset": "Authentic aggregate of Capital Bikeshare public trips",
+  "source_table": "main_marts.fct_trips",
+  "source_archive": "202401-capitalbikeshare-tripdata.zip",
+  "archive_sha256": "48d11e148db00bd53c47fe419b166f37862faefac61a1ce9503b87017573ed34",
+  "date_scope_inclusive": [
+    "2024-01-01",
+    "2024-01-07"
+  ],
+  "query": "SELECT CAST(started_at AS DATE), COALESCE(start_station_id, 'unknown'), COUNT(*) FROM main_marts.fct_trips WHERE started_at >= TIMESTAMP '2024-01-01' AND started_at < TIMESTAMP '2024-01-08' GROUP BY 1,2 ORDER BY 1,2",
+  "rows": 3816,
+  "csv_sha256": "06d2e63f227ce218e0e6e084e2fd46f28ccfd2678b850c6738d9c1a722ce0538",
+  "extracted_at_utc": "2026-12-10T20:54:02.065848+00:00",
+  "contains_ride_level_ids": false
+}

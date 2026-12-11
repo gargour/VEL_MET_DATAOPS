@@ -1,20 +1,52 @@
 version: 2
-
 models:
   - name: dim_stations
-    description: "Dimension des stations de vélos"
+    description: Latest descriptive attributes by GBFS station identifier.
     columns:
       - name: station_id
+        description: Stable GBFS station identifier.
+        tests: [not_null, unique]
+      - name: station_name
+        description: Public station name when supplied by GBFS.
+      - name: latitude
+        description: WGS84 latitude.
+      - name: longitude
+        description: WGS84 longitude.
+      - name: capacity
+        description: Station dock capacity when supplied.
+  - name: dim_datetime
+    description: Date and hour attributes observed in historical trips.
+    columns:
+      - name: date_key
+        tests: [not_null]
+      - name: time_period
         tests:
-          - not_null
-          - unique
-
+          - accepted_values:
+              arguments:
+                values: ['peak', 'daytime', 'night']
   - name: fct_stations_status
-    description: "Table de faits des statuts des stations et météo"
+    description: Historical station availability snapshots at observed_at grain.
     columns:
       - name: station_id
         tests:
           - not_null
           - relationships:
-              to: ref('dim_stations')
-              field: station_id
+              arguments:
+                to: ref('dim_stations')
+                field: station_id
+      - name: ingestion_run_id
+        tests: [not_null]
+  - name: fct_meteo
+    description: Observed weather values from Open-Meteo at source observation time.
+    columns:
+      - name: observation_time
+        tests: [not_null]
+  - name: fct_trips
+    description: Historical trip fact; one record per ride or deterministic source-row key.
+    columns:
+      - name: ride_id
+        description: Source ride identifier or SHA-256 derived from archive key and line number.
+        tests: [not_null, unique]
+      - name: started_at
+        description: Source-local trip start timestamp, as provided by Capital Bikeshare.
+        tests: [not_null]

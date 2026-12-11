@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Open-Meteo historical hourly reanalysis row",
+  "type": "object",
+  "required": ["time", "temperature_2m", "precipitation", "weather_code", "model"],
+  "properties": {"time": {"type": "string"}, "temperature_2m": {"type": ["number", "null"]}, "precipitation": {"type": ["number", "null"], "minimum": 0}, "weather_code": {"type": ["integer", "null"]}, "model": {"type": "string", "enum": ["era5"]}},
+  "additionalProperties": false
+}

@@ -5,13 +5,15 @@ sources:
     schema: raw_data
     tables:
       - name: stations_gbfs
-        # loaded_at_field: _dlt_load_time  # ou la colonne de mise à jour/timestamp de ta table
+        loaded_at_field: observed_at
         freshness:
           warn_after: {count: 12, period: hour}
           error_after: {count: 24, period: hour}
-
+      - name: station_information
       - name: meteo_open_meteo
-        # loaded_at_field: _dlt_load_time
+        loaded_at_field: "timezone('America/New_York', CAST(time AS TIMESTAMP))"
         freshness:
           warn_after: {count: 6, period: hour}
           error_after: {count: 12, period: hour}
+      - name: historical_weather
+      - name: capital_bikeshare_trips

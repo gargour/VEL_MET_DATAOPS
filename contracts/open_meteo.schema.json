@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Open-Meteo current observation",
+  "type": "object",
+  "required": ["time", "temperature_2m", "precipitation", "weather_code", "ingestion_run_id"],
+  "properties": {"time": {"type": "string"}, "temperature_2m": {"type": "number"}, "precipitation": {"type": "number", "minimum": 0}, "weather_code": {"type": "integer"}, "ingestion_run_id": {"type": "string"}},
+  "additionalProperties": true
+}

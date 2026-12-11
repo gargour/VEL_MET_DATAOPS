@@ -1,0 +1,13 @@
+version: 2
+unit_tests:
+  - name: datetime_period_labels
+    model: dim_datetime
+    given:
+      - input: ref('stg_trips')
+        rows:
+          - {started_at: '2025-01-06 08:00:00'}
+          - {started_at: '2025-01-06 23:00:00'}
+    expect:
+      rows:
+        - {date_key: '2025-01-06', date: '2025-01-06', hour: 8, day: 6, month: 1, year: 2025, weekday: 1, time_period: peak}
+        - {date_key: '2025-01-06', date: '2025-01-06', hour: 23, day: 6, month: 1, year: 2025, weekday: 1, time_period: night}

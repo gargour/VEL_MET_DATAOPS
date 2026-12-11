@@ -11,6 +11,9 @@ seed-paths: ["seeds"]
 macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
+flags:
+  send_anonymous_usage_stats: false
+
 clean-targets:
   - "target"
   - "dbt_packages"
@@ -19,5 +22,9 @@ models:
   velos_meteo_dbt:
     staging:
       +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
     marts:
       +schema: marts

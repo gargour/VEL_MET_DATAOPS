@@ -1,0 +1,17 @@
+{
+  "title": "VEL_MET_DATAOPS overview",
+  "uid": "vel-met-dataops",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {"id": 1, "title": "Raw source rows", "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}, "targets": [{"expr": "dataops_ingested_rows_total", "legendFormat": "{{source}}"}]},
+    {"id": 2, "title": "Source age (seconds)", "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}, "targets": [{"expr": "dataops_source_freshness_seconds", "legendFormat": "{{source}}"}]},
+    {"id": 3, "title": "Last pipeline duration", "type": "stat", "gridPos": {"h": 5, "w": 6, "x": 0, "y": 8}, "targets": [{"expr": "dataops_pipeline_duration_seconds"}]},
+    {"id": 4, "title": "Last successful flow", "type": "stat", "gridPos": {"h": 5, "w": 6, "x": 6, "y": 8}, "targets": [{"expr": "dataops_last_success_timestamp_seconds"}]},
+    {"id": 5, "title": "Failures", "type": "stat", "gridPos": {"h": 5, "w": 6, "x": 12, "y": 8}, "targets": [{"expr": "dataops_pipeline_failures_total"}]},
+    {"id": 6, "title": "Quarantined rows", "type": "stat", "gridPos": {"h": 5, "w": 6, "x": 18, "y": 8}, "targets": [{"expr": "dataops_rejected_rows_total"}]},
+    {"id": 7, "title": "Published mart rows", "type": "timeseries", "gridPos": {"h": 8, "w": 12, "x": 0, "y": 13}, "targets": [{"expr": "dataops_published_rows", "legendFormat": "{{model}}"}]},
+    {"id": 8, "title": "Failed dbt tests", "type": "stat", "gridPos": {"h": 5, "w": 6, "x": 12, "y": 13}, "targets": [{"expr": "dataops_quality_test_failures"}]}
+  ]
+}
